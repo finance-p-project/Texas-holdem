@@ -4,6 +4,8 @@ Uses the existing no-limit hand engine without changing its single-hand API.
 Tournament boundaries are explicit: start_hand() between hands, reset() after
 a terminal match or administrative truncation. No automatic replenishment.
 """
+import json
+from pathlib import Path
 from random import Random
 from poker_env import PokerEnv, DECK
 
@@ -118,9 +120,10 @@ class TeamTournament:
             raise RuntimeError('Current hand has not finished')
         dealer = next((self.next_dealer+i)%6 for i in range(6)
                       if self.stacks[(self.next_dealer+i)%6] > 0)
+        hand = TournamentHand(self.stacks, self.sb, self.bb, self.teams)
+        hand.reset(seed=self.rng.getrandbits(64), dealer=dealer, deck=deck)
         self.hand_number += 1
-        self.hand = TournamentHand(self.stacks, self.sb, self.bb, self.teams)
-        self.hand.reset(seed=self.rng.getrandbits(64), dealer=dealer, deck=deck)
+        self.hand = hand
         if self.hand.done:
             self._settle()
         return self.observation()
@@ -183,3 +186,16 @@ class TeamTournament:
             surviving_counts=alive, eliminated=tuple(eliminated),
             terminated=self.terminated, truncated=self.truncated, winner=self.winner)
         self.hand_log.append(self.last_result.copy())
+
+    def save_log(self, path):
+        """Export public action/hand logs; refuse to overwrite an existing file."""
+        data = dict(format='team-tournament-v1', seed=self.seed,
+            initial_stacks=self.initial, teams=self.teams, small_blind=self.sb,
+            big_blind=self.bb, max_hands=self.max_hands, hand_number=self.hand_number,
+            final_stacks=tuple(self.stacks), terminated=self.terminated,
+            truncated=self.truncated, winner=self.winner,
+            hands=self.hand_log, actions=self.action_log, eliminations=self.eliminations)
+        if self.hand is not None and not self.hand.done:
+            raise RuntimeError('Save logs at a hand boundary')
+        with Path(path).open('x', encoding='utf8') as f:
+            json.dump(data, f, ensure_ascii=False, indent=2, allow_nan=False)
