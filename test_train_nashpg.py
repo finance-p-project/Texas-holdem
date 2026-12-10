@@ -45,6 +45,11 @@ class NashTests(unittest.TestCase):
             optimizer=torch.optim.Adam(model.parameters(),lr=.0003)
             result=update(model,anchor,optimizer,samples,epochs=2,minibatch=64)
             self.assertTrue(all(torch.isfinite(torch.tensor(v)) for v in result.values()))
+            self.assertIn('total_loss',result)
+            self.assertFalse(set(summarize([stats])) & set(result))
+            merged = dict(**summarize([stats]), **result)
+            self.assertIn('loss',merged)
+            self.assertIn('total_loss',merged)
             self.assertTrue(any(not torch.equal(v,initial[k])
                                 for k,v in model.state_dict().items()))
             for copy in (anchor,opponent):
