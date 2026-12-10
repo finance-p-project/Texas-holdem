@@ -33,7 +33,7 @@ def policy_kl(dist, anchor, mask):
 
 
 def play(learner, opponent, seed, side=0, sb=5, bb=10, max_hands=2000,
-         gamma=.99, collect=True):
+         gamma=.99, collect=True, bankruptcy_penalty=0.0):
     """One complete match; the administrative cap defines a finite horizon."""
     m = TeamTournament(small_blind=sb,big_blind=bb,max_hands=max_hands,
                        seed=seed,dealer=seed%6)
@@ -51,7 +51,8 @@ def play(learner, opponent, seed, side=0, sb=5, bb=10, max_hands=2000,
                 traces.append((o,a,logp,value,p,m.hand_number-1))
             obs = m.step(*o.actions[a])
         if collect:
-            rewards.append(hand_rewards(m.last_result,learner.mode,m.initial,m.teams))
+            rewards.append(hand_rewards(m.last_result,learner.mode,m.initial,m.teams,
+                                        bankruptcy_penalty=bankruptcy_penalty))
     samples = []
     if collect:
         returns = [discounted_returns([r[p] for r in rewards],gamma)
@@ -208,7 +209,8 @@ def train(args, mode, root):
             for _ in range(args.batch_matches):
                 seed=args.seed*1000000+episode
                 samples,stats,m=play(model,opponent,seed,episode%2,args.sb,args.bb,
-                                     args.max_hands,args.gamma)
+                                     args.max_hands,args.gamma,
+                                     bankruptcy_penalty=args.bankruptcy_penalty)
                 batch.extend(samples)
                 rows.append(stats)
                 episode+=1
@@ -249,6 +251,8 @@ def main():
     p.add_argument('--sb',type=int,default=5)
     p.add_argument('--bb',type=int,default=10)
     p.add_argument('--gamma',type=float,default=.99)
+    p.add_argument('--bankruptcy-penalty',type=float,default=0.0,
+                   help='One-time penalty per eliminated seat; averaged for team rewards')
     p.add_argument('--alpha',type=float,default=.2)
     p.add_argument('--clip',type=float,default=.2)
     p.add_argument('--lr',type=float,default=.0003)
@@ -259,6 +263,7 @@ def main():
     if (min(a.warmup,a.selfplay,a.seed)<0 or a.warmup+a.selfplay==0 or
         min(a.batch_matches,a.eval_matches,a.eval_every,a.anchor_every,a.opponent_every,
             a.max_hands,a.epochs,a.minibatch)<1 or a.eval_matches%2 or
+        not math.isfinite(a.bankruptcy_penalty) or a.bankruptcy_penalty<0 or
         a.alpha<0 or not 0<=a.gamma<=1 or not 0<a.clip<1 or a.lr<=0 or
         not 0<a.sb<a.bb):
         p.error('Invalid settings; eval-matches must be even and positive')
