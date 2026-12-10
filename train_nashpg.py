@@ -93,7 +93,7 @@ def update(model, anchor, optimizer, samples, alpha=.2, clip=.2, epochs=4,
             adv[select]=(v-v.mean())/(v.std(unbiased=False)+1e-8)
     weight = torch.tensor([x[5] for x in samples],dtype=torch.float32)
     metrics = {k:0.0 for k in ('policy_loss','value_loss','entropy','anchor_kl',
-                              'approx_old_kl','clip_fraction','grad_norm','loss')}
+                              'approx_old_kl','clip_fraction','grad_norm','total_loss')}
     n = 0
     for _ in range(epochs):
         for ids in torch.randperm(len(samples),generator=gen).split(minibatch):
@@ -128,7 +128,7 @@ def update(model, anchor, optimizer, samples, alpha=.2, clip=.2, epochs=4,
                                                   error_if_nonfinite=True)
             optimizer.step()
             metrics['grad_norm']+=float(norm)*len(ids)
-            metrics['loss']+=float(loss.detach())*len(ids)
+            metrics['total_loss']+=float(loss.detach())*len(ids)
             n+=len(ids)
     return {k:v/n for k,v in metrics.items()}
 
