@@ -114,7 +114,7 @@ def run_round_robin(run,out,matches,seed,sb,bb,max_hands):
         write_csv(out/'behavior.csv',[dict(model=a,opponent=b,street=s,stack_bb_bin=bbin,
                             action=action,count=n) for (a,b,s,bbin,action),n in sorted(counts.items())])
         print(f"{a} vs {b}: {summary['wins_a']} / {summary['wins_b']} / "
-              f"{summary['unresolved']} (A win {summary['win_a']:.3f})",flush=True)
+              f"{summary['unresolved']} ({a} win {summary['win_a']:.3f})",flush=True)
     return summaries
 
 
