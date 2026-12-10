@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,7 +23,13 @@ class RoundRobinTests(unittest.TestCase):
                 d.mkdir(parents=True)
                 torch.save(dict(mode=mode,model=TeamModel(mode).state_dict()),d/'final.pt')
             out=root/'eval'
-            results=run_round_robin(run,out,2,3000000000,5,10,5)
+            output=StringIO()
+            with redirect_stdout(output):
+                results=run_round_robin(run,out,2,3000000000,5,10,5)
+            lines=output.getvalue().splitlines()
+            self.assertEqual(len(lines),6)
+            for line, result in zip(lines, results):
+                self.assertIn(f"({result['model_a']} win {result['win_a']:.3f})", line)
             self.assertEqual(len(results),6)
             for r in results:
                 self.assertEqual(r['wins_a']+r['wins_b']+r['unresolved'],2)
